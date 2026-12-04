@@ -137,6 +137,10 @@ class DockerClient:
             use_ssh_client (bool): If ``True``, shell out to the ssh client
                 for ssh:// contexts.
 
+        Raises:
+            :py:class:`docker.errors.ContextNotFound`
+                If ``name`` is given and no such context exists.
+
         Example:
 
             >>> import docker
@@ -149,7 +153,10 @@ class DockerClient:
         version = kwargs.pop('version', None)
         use_ssh_client = kwargs.pop('use_ssh_client', False)
 
-        params = ContextAPI.kwargs_from_context(name=name)
+        # An explicitly named context must exist; silently falling back to
+        # the local socket could send commands to the wrong engine.
+        params = ContextAPI.kwargs_from_context(
+            name=name, strict=name is not None)
         params.update(kwargs)
 
         return cls(

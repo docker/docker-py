@@ -133,7 +133,7 @@ class ContextAPI:
         return cls.get_context()
 
     @classmethod
-    def kwargs_from_context(cls, name=None, environment=None):
+    def kwargs_from_context(cls, name=None, environment=None, strict=False):
         """Build ``base_url`` / ``tls`` kwargs from a Docker CLI context.
 
         Mirrors the Docker CLI: if ``name`` is not given, honours the
@@ -142,6 +142,17 @@ class ContextAPI:
         context (local socket / named pipe). On a host with Docker Desktop
         this resolves to the ``desktop-linux`` (or equivalent) context, so
         client construction targets Docker Desktop out of the box.
+
+        Args:
+            name (str): Name of the context to load.
+            environment (dict): Environment to read ``DOCKER_CONTEXT`` from.
+                Defaults to ``os.environ``.
+            strict (bool): If ``True``, raise when the resolved context does
+                not exist instead of returning an empty dict.
+
+        Raises:
+            :py:class:`docker.errors.ContextNotFound`
+                If ``strict`` is ``True`` and the context does not exist.
         """
         if environment is None:
             environment = os.environ
@@ -149,6 +160,8 @@ class ContextAPI:
             name = environment.get("DOCKER_CONTEXT")
         ctx = cls.get_context(name)
         if ctx is None:
+            if strict:
+                raise errors.ContextNotFound(name)
             return {}
         host = ctx.Host
         if not host:
