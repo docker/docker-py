@@ -156,6 +156,10 @@ class ContextAPI:
         """
         if environment is None:
             environment = os.environ
+        if strict and name == "":
+            # get_context treats "" as "no name given" and would return the
+            # current context, so reject it explicitly.
+            raise errors.ContextNotFound(name)
         if name is None:
             name = environment.get("DOCKER_CONTEXT")
         ctx = cls.get_context(name)

@@ -338,6 +338,10 @@ class FromContextTest(unittest.TestCase):
                 'does-not-exist', version=DEFAULT_DOCKER_API_VERSION,
             )
 
+    def test_from_context_empty_name_raises(self):
+        with pytest.raises(docker.errors.ContextNotFound):
+            docker.from_context('', version=DEFAULT_DOCKER_API_VERSION)
+
     def test_from_context_no_name_does_not_raise(self):
         os.environ['DOCKER_CONTEXT'] = 'does-not-exist'
         client = docker.from_context(version=DEFAULT_DOCKER_API_VERSION)
