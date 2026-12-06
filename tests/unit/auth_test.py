@@ -428,6 +428,30 @@ class LoadConfigTest(unittest.TestCase):
         cfg = auth.load_config(dockercfg_path)
         assert dict(cfg) == {'auths': {'scarlet.net': {}}}
 
+    def test_load_config_empty_auth_string(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        dockercfg_path = os.path.join(folder, 'config.json')
+        auth_ = base64.b64encode(b'sakuya:izayoi').decode('ascii')
+        config = {
+            'auths': {
+                'https://index.docker.io/v1/': {'auth': ''},
+                'scarlet.net': {
+                    'auth': auth_,
+                    'email': 'sakuya@scarlet.net'
+                }
+            }
+        }
+        with open(dockercfg_path, 'w') as f:
+            json.dump(config, f)
+
+        cfg = auth.load_config(dockercfg_path)
+        assert cfg.auths['https://index.docker.io/v1/'] == {}
+        decoded = cfg.auths['scarlet.net']
+        assert decoded['username'] == 'sakuya'
+        assert decoded['password'] == 'izayoi'
+        assert decoded['email'] == 'sakuya@scarlet.net'
+
     def test_load_config_identity_token(self):
         folder = tempfile.mkdtemp()
         registry = 'scarlet.net'

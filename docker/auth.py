@@ -116,9 +116,10 @@ class AuthConfig(dict):
                 }
                 continue  # Other values are irrelevant if we have a token
 
-            if 'auth' not in entry:
+            if 'auth' not in entry or entry['auth'] == '':
                 # Starting with engine v1.11 (API 1.23), an empty dictionary is
-                # a valid value in the auths config.
+                # a valid value in the auths config. The CLI also writes
+                # "auth": "" when the credentials live in a store.
                 # https://github.com/docker/compose/issues/3265
                 log.debug(
                     f'Auth data for {registry} is absent. '
