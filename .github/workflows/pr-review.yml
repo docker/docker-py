@@ -15,7 +15,7 @@ on: # zizmor: ignore[dangerous-triggers]
 
 jobs:
   review:
-    uses: docker/docker-agent-action/.github/workflows/review-pr.yml@4dcb32aa716addc5ce33f8b4d33cb635ae174d7e # v2.0.6
+    uses: docker/docker-agent-action/.github/workflows/review-pr.yml@575b646af298d4b14a9f8cf195951166c9332ccf # v2.1.1
     permissions:
       contents: read # Read repository files and PR diffs
       pull-requests: write # Post review comments
