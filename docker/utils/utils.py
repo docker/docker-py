@@ -431,14 +431,13 @@ def parse_bytes(s):
     if suffix in units.keys() or suffix.isdigit():
         try:
             digits = float(digits_part)
-        except ValueError as ve:
+            # Reconvert to long for the final result
+            s = int(digits * units[suffix])
+        except (ValueError, OverflowError) as ve:
             raise errors.DockerException(
                 'Failed converting the string value for memory '
                 f'({digits_part}) to an integer.'
             ) from ve
-
-        # Reconvert to long for the final result
-        s = int(digits * units[suffix])
     else:
         raise errors.DockerException(
             f'The specified value for memory ({s}) should specify the units. '
