@@ -326,11 +326,33 @@ class FromContextTest(unittest.TestCase):
         client = docker.from_context(
             'desktop-linux', version=DEFAULT_DOCKER_API_VERSION,
         )
-        mock_ctx.assert_called_once_with(name='desktop-linux')
+        mock_ctx.assert_called_once_with(name='desktop-linux', strict=True)
         assert (
             client.api._custom_adapter.socket_path
             == '/Users/me/.docker/run/docker.sock'
         )
+
+    def test_from_context_unknown_name_raises(self):
+        with pytest.raises(docker.errors.ContextNotFound):
+            docker.from_context(
+                'does-not-exist', version=DEFAULT_DOCKER_API_VERSION,
+            )
+
+    def test_from_context_empty_name_raises(self):
+        with pytest.raises(docker.errors.ContextNotFound):
+            docker.from_context('', version=DEFAULT_DOCKER_API_VERSION)
+
+    def test_from_context_no_name_does_not_raise(self):
+        os.environ['DOCKER_CONTEXT'] = 'does-not-exist'
+        client = docker.from_context(version=DEFAULT_DOCKER_API_VERSION)
+        assert client.api.base_url in (
+            'http+docker://localhost', 'http+docker://localnpipe',
+        )
+
+    def test_kwargs_from_context_strict_unknown_raises(self):
+        from docker.context import ContextAPI
+        with pytest.raises(docker.errors.ContextNotFound):
+            ContextAPI.kwargs_from_context(name='does-not-exist', strict=True)
 
     def test_kwargs_from_context_honours_docker_context_env(self):
         from docker.context import ContextAPI
