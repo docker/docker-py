@@ -588,6 +588,156 @@ class TCPSocketStreamTest(unittest.TestCase):
         assert res == (self.stdout_data, self.stderr_data)
 
 
+class TTYChunkedStreamTest(unittest.TestCase):
+    chunks = (b'first line\r\n', b'second line\r\n')
+
+    @classmethod
+    def setUpClass(cls):
+        chunks = cls.chunks
+        cls.chunk_gate = threading.Event()
+        chunk_gate = cls.chunk_gate
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header(
+                    'Content-Type', 'application/vnd.docker.raw-stream'
+                )
+                if self.path.endswith('/gated'):
+                    self.send_header('Transfer-Encoding', 'chunked')
+                    self.send_header('Connection', 'close')
+                    self.end_headers()
+                    first, second = chunks
+                    self.wfile.write(
+                        f'{len(first):x}\r\n'.encode('ascii')
+                        + first
+                        + b'\r\n'
+                    )
+                    self.wfile.flush()
+                    chunk_gate.wait(timeout=5)
+                    self.wfile.write(
+                        f'{len(second):x}\r\n'.encode('ascii')
+                        + second
+                        + b'\r\n0\r\n\r\n'
+                    )
+                elif self.path.endswith('/chunked') or '/logs' in self.path:
+                    self.send_header('Transfer-Encoding', 'chunked')
+                    self.send_header('Connection', 'close')
+                    self.end_headers()
+                    for chunk in chunks:
+                        self.wfile.write(
+                            f'{len(chunk):x}\r\n'.encode('ascii')
+                            + chunk
+                            + b'\r\n'
+                        )
+                    self.wfile.write(b'0\r\n\r\n')
+                else:
+                    body = b''.join(chunks)
+                    self.send_header('Content-Length', str(len(body)))
+                    self.send_header('Connection', 'close')
+                    self.end_headers()
+                    self.wfile.write(body)
+                self.wfile.flush()
+
+            def log_message(self, format, *args):
+                pass
+
+        cls.server = socketserver.ThreadingTCPServer(('127.0.0.1', 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.address = f'http://127.0.0.1:{cls.server.server_address[1]}'
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.chunk_gate.set()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def test_get_result_tty_streams_chunked_response_by_chunk(self):
+        with APIClient(
+            base_url=self.address,
+            version=DEFAULT_DOCKER_API_VERSION,
+        ) as client, client._get(client._url('/chunked'), stream=True) as resp:
+            output = list(client._get_result_tty(True, resp, True))
+        assert output == list(self.chunks)
+
+    def test_get_result_tty_streams_chunks_incrementally(self):
+        self.chunk_gate.clear()
+        try:
+            with APIClient(
+                base_url=self.address,
+                version=DEFAULT_DOCKER_API_VERSION,
+            ) as client, client._get(client._url('/gated'), stream=True) as resp:
+                stream = client._get_result_tty(True, resp, True)
+                assert next(stream) == self.chunks[0]
+                self.chunk_gate.set()
+                assert list(stream) == [self.chunks[1]]
+        finally:
+            self.chunk_gate.set()
+
+    def test_logs_tty_streams_chunked_response_by_chunk(self):
+        with APIClient(
+            base_url=self.address,
+            version=DEFAULT_DOCKER_API_VERSION,
+        ) as client, mock.patch.object(
+            client, 'inspect_container', return_value={'Config': {'Tty': True}}
+        ):
+            stream = client.logs(fake_api.FAKE_CONTAINER_ID, stream=True)
+            try:
+                assert list(stream) == list(self.chunks)
+            finally:
+                stream._response.close()
+
+    def test_get_result_tty_unchunked_uses_chunk_size_one(self):
+        with APIClient(
+            base_url=self.address,
+            version=DEFAULT_DOCKER_API_VERSION,
+        ) as client, client._get(
+            client._url('/fixed'), stream=True
+        ) as resp, mock.patch.object(
+            client, '_stream_raw_result', wraps=client._stream_raw_result
+        ) as spy:
+            output = list(client._get_result_tty(True, resp, True))
+        spy.assert_called_once_with(resp)
+        assert output == [bytes([b]) for b in b''.join(self.chunks)]
+
+    def test_get_result_tty_falls_back_when_chunked_reads_unsupported(self):
+        class NonStreamChunkedRaw(io.BytesIO):
+            chunked = True
+
+        resp = response(status_code=200, raw=NonStreamChunkedRaw(b'abc'))
+        with APIClient(
+            base_url=self.address,
+            version=DEFAULT_DOCKER_API_VERSION,
+        ) as client, mock.patch.object(
+            client, '_stream_raw_result', return_value=iter(())
+        ) as spy:
+            client._get_result_tty(True, resp, True)
+        spy.assert_called_once_with(resp)
+
+        class UnsupportedChunkedRaw:
+            chunked = True
+
+            def stream(self, amt=None, decode_content=None):
+                return iter(())
+
+            def supports_chunked_reads(self):
+                return False
+
+        resp_unsupported = response(status_code=200, raw=UnsupportedChunkedRaw())
+        with APIClient(
+            base_url=self.address,
+            version=DEFAULT_DOCKER_API_VERSION,
+        ) as client, mock.patch.object(
+            client, '_stream_raw_result', return_value=iter(())
+        ) as spy:
+            client._get_result_tty(True, resp_unsupported, True)
+        spy.assert_called_once_with(resp_unsupported)
+
+
 class UserAgentTest(unittest.TestCase):
     def setUp(self):
         self.patcher = mock.patch.object(
