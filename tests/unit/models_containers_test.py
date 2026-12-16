@@ -228,6 +228,17 @@ class ContainerCollectionTest(unittest.TestCase):
 
         assert create_kwargs == expected
 
+    def test_create_container_args_port_address_with_none(self):
+        create_kwargs = _create_container_args({
+            'image': 'alpine',
+            'ports': {'1111/tcp': ('127.0.0.1', None)},
+            'version': DEFAULT_DOCKER_API_VERSION,
+        })
+        assert create_kwargs['ports'] == [('1111', 'tcp')]
+        assert create_kwargs['host_config']['PortBindings'] == {
+            '1111/tcp': [{'HostIp': '127.0.0.1', 'HostPort': ''}]
+        }
+
     def test_run_detach(self):
         client = make_fake_client()
         container = client.containers.run('alpine', 'sleep 300', detach=True)

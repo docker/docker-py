@@ -729,7 +729,10 @@ class ContainerCollection(Collection):
                   ``{'2222/tcp': None}``.
                 - A tuple of ``(address, port)`` if you want to specify the
                   host interface. For example,
-                  ``{'1111/tcp': ('127.0.0.1', 1111)}``.
+                  ``{'1111/tcp': ('127.0.0.1', 1111)}``. To specify the host
+                  interface with a random host port, pass ``None`` as the port
+                  (``{'1111/tcp': ('127.0.0.1', None)}``) or a 1-tuple
+                  (``{'1111/tcp': ('127.0.0.1',)}``).
                 - A list of integers, if you want to bind multiple host ports
                   to a single container port. For example,
                   ``{'1111/tcp': [1234, 4567]}``.

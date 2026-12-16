@@ -14,6 +14,7 @@ from docker.errors import DockerException
 from docker.utils import (
     compare_version,
     convert_filters,
+    convert_port_bindings,
     convert_volume_binds,
     decode_json_header,
     format_environment,
@@ -627,6 +628,14 @@ class PortsTest(unittest.TestCase):
             ["127.0.0.1:1000:1000", "127.0.0.1:2000:2000"])
         assert port_bindings["1000"] == [("127.0.0.1", "1000")]
         assert port_bindings["2000"] == [("127.0.0.1", "2000")]
+
+    def test_convert_port_bindings_address_with_none_port(self):
+        assert convert_port_bindings({'1111/tcp': ('127.0.0.1', None)}) == {
+            '1111/tcp': [{'HostIp': '127.0.0.1', 'HostPort': ''}]
+        }
+        assert convert_port_bindings({'1111/tcp': ('127.0.0.1',)}) == {
+            '1111/tcp': [{'HostIp': '127.0.0.1', 'HostPort': ''}]
+        }
 
 
 class FormatEnvironmentTest(unittest.TestCase):
