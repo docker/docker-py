@@ -486,8 +486,19 @@ class APIClient(
         # We should also use raw streaming (without keep-alives)
         # if we're dealing with a tty-enabled container.
         if is_tty:
-            return self._stream_raw_result(res) if stream else \
-                self._result(res, binary=True)
+            if stream:
+                raw = res.raw
+                supports_chunked = getattr(raw, 'supports_chunked_reads', None)
+                is_chunked = (
+                    hasattr(raw, 'stream')
+                    and getattr(raw, 'chunked', False)
+                    and callable(supports_chunked)
+                    and supports_chunked()
+                )
+                if is_chunked:
+                    return self._stream_raw_result(res, chunk_size=None)
+                return self._stream_raw_result(res)
+            return self._result(res, binary=True)
 
         self._raise_for_status(res)
         sep = b''
