@@ -263,11 +263,15 @@ class ContainerApiMixin:
                 port_bindings={1111: ('127.0.0.1', 4567)}
             )
 
-        Or without host port assignment:
+        Or without host port assignment (either ``(address,)`` or
+        ``(address, None)``):
 
         .. code-block:: python
 
             client.api.create_host_config(port_bindings={1111: ('127.0.0.1',)})
+            client.api.create_host_config(
+                port_bindings={1111: ('127.0.0.1', None)}
+            )
 
         If you wish to use UDP instead of TCP (default), you need to declare
         ports as such in both the config and host config:
