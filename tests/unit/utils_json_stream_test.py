@@ -20,7 +20,7 @@ class TestStreamAsText:
 
     def test_stream_with_non_utf_unicode_character(self):
         stream = [b'\xed\xf3\xf3']
-        output, = stream_as_text(stream)
+        output = ''.join(stream_as_text(stream))
         assert output == '���'
 
     def test_stream_with_utf_character(self):
@@ -56,3 +56,12 @@ class TestJsonStream:
             {'three': 'four'},
             {'x': 2}
         ]
+
+    def test_chunk_boundaries(self):
+        data = '{"stream": "h\u00e9llo \u65e5\u672c"}\r\n{"a": 1}\r\n'.encode()
+        expected = [{'stream': 'h\u00e9llo \u65e5\u672c'}, {'a': 1}]
+        for i in range(1, len(data)):
+            assert list(json_stream([data[:i], data[i:]])) == expected
+
+    def test_truncated_character(self):
+        assert ''.join(stream_as_text([b'a\xc3'])) == 'a\ufffd'
