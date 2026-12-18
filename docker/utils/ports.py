@@ -48,6 +48,11 @@ def port_range(start, end, proto, randomly_available_port=False):
         return start
     if not end:
         return [start + proto]
+    if int(start) > int(end):
+        raise ValueError(
+            f'Invalid port range "{start}-{end}", '
+            'the start of the range must not be greater than the end'
+        )
     if randomly_available_port:
         return [f"{start}-{end}{proto}"]
     return [str(port) + proto for port in range(int(start), int(end) + 1)]
