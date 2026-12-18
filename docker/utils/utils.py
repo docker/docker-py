@@ -391,12 +391,12 @@ def kwargs_from_env(environment=None):
 def convert_filters(filters):
     result = {}
     for k, v in iter(filters.items()):
-        if isinstance(v, bool):
-            v = 'true' if v else 'false'
         if not isinstance(v, list):
             v = [v, ]
         result[k] = [
-            str(item) if not isinstance(item, str) else item
+            ('true' if item else 'false') if isinstance(item, bool)
+            else item if isinstance(item, str)
+            else str(item)
             for item in v
         ]
     return json.dumps(result)
