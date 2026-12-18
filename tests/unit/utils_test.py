@@ -555,6 +555,14 @@ class PortsTest(unittest.TestCase):
         assert internal_port == ["2000"]
         assert external_port == [("2001:abcd:ef00::2", "1000")]
 
+    def test_split_port_reversed_range(self):
+        for port in ("2001-2000", "2001-2000:80", "2000-2001:2001-2000",
+                     "127.0.0.1:2001-2000:80"):
+            with pytest.raises(ValueError, match="Invalid port range"):
+                split_port(port)
+        with pytest.raises(ValueError, match="Invalid port range"):
+            build_port_bindings(["2001-2000"])
+
     def test_split_port_invalid(self):
         with pytest.raises(ValueError):
             split_port("0.0.0.0:1000:2000:tcp")
