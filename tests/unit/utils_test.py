@@ -470,6 +470,8 @@ class UtilsTest(unittest.TestCase):
             ({'dangling': "true"}, '{"dangling": ["true"]}'),
             ({'exited': 0}, '{"exited": ["0"]}'),
             ({'exited': [0, 1]}, '{"exited": ["0", "1"]}'),
+            ({'dangling': [True]}, '{"dangling": ["true"]}'),
+            ({'dangling': [False]}, '{"dangling": ["false"]}'),
         ]
 
         for filters, expected in tests:
