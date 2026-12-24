@@ -1,3 +1,4 @@
+import codecs
 import json
 import json.decoder
 
@@ -12,11 +13,24 @@ def stream_as_text(stream):
     are bytes convert them to text.
     This function can be removed once we return text streams
     instead of byte streams.
+
+    A character split between two bytes items is decoded once it is
+    complete, so the output items do not always match the input items
+    one to one.
     """
+    # A character may be split between two chunks, so keep the decoder state.
+    decoder = codecs.getincrementaldecoder('utf-8')('replace')
     for data in stream:
-        if not isinstance(data, str):
-            data = data.decode('utf-8', 'replace')
+        if isinstance(data, str):
+            # Flush any partial character first to keep the order.
+            data = decoder.decode(b'', final=True) + data
+        else:
+            data = decoder.decode(data)
         yield data
+
+    rest = decoder.decode(b'', final=True)
+    if rest:
+        yield rest
 
 
 def json_splitter(buffer):
@@ -66,6 +80,10 @@ def split_buffer(stream, splitter=None, decoder=lambda a: a):
 
             item, buffered = buffer_split
             yield item
+
+    if splitter is json_splitter:
+        # Whitespace left after the last object is not an item.
+        buffered = buffered.strip()
 
     if buffered:
         try:
