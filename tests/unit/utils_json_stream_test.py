@@ -1,4 +1,9 @@
-from docker.utils.json_stream import json_splitter, json_stream, stream_as_text
+from docker.utils.json_stream import (
+    json_splitter,
+    json_stream,
+    split_buffer,
+    stream_as_text,
+)
 
 
 class TestJsonSplitter:
@@ -65,3 +70,15 @@ class TestJsonStream:
 
     def test_truncated_character(self):
         assert ''.join(stream_as_text([b'a\xc3'])) == 'a\ufffd'
+
+    def test_text_after_truncated_character(self):
+        assert ''.join(stream_as_text([b'\xe2', 'ok'])) == '\ufffdok'
+        assert list(json_stream([b'{"a": "\xe2', 'ok"}'])) == [
+            {'a': '\ufffdok'}
+        ]
+
+
+class TestSplitBuffer:
+
+    def test_trailing_whitespace_is_kept(self):
+        assert list(split_buffer([b'abc\n  '])) == ['abc\n', '  ']
