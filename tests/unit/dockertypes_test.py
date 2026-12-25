@@ -364,6 +364,24 @@ class ServiceModeTest(unittest.TestCase):
         assert mode.mode == 'replicated'
         assert mode.replicas == 0
 
+    def test_replicated_job_replicas(self):
+        mode = ServiceMode('replicated-job', 10)
+        assert mode == {
+            'ReplicatedJob': {'MaxConcurrent': 1, 'TotalCompletions': 10}
+        }
+        assert mode.replicas == 10
+
+    def test_replicated_job_replicas_and_concurrency(self):
+        mode = ServiceMode('replicated-job', 10, concurrency=5)
+        assert mode == {
+            'ReplicatedJob': {'MaxConcurrent': 5, 'TotalCompletions': 10}
+        }
+
+    def test_replicated_job_concurrency_only(self):
+        mode = ServiceMode('replicated-job', concurrency=5)
+        assert mode == {'ReplicatedJob': {'MaxConcurrent': 5}}
+        assert mode.replicas is None
+
     def test_invalid_mode(self):
         with pytest.raises(InvalidArgument):
             ServiceMode('foobar')
