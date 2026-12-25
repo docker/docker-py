@@ -641,6 +641,9 @@ class ServiceMode(dict):
             if mode == 'replicated-job':
                 self[service_mode]['MaxConcurrent'] = concurrency or 1
                 self[service_mode]['TotalCompletions'] = replicas
+        elif concurrency is not None and mode == 'replicated-job':
+            # The engine defaults TotalCompletions to MaxConcurrent
+            self[service_mode]['MaxConcurrent'] = concurrency
 
     @staticmethod
     def _convert_mode(original_mode):
