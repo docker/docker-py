@@ -464,12 +464,8 @@ def parse_env_file(env_file):
 
     with open(env_file) as f:
         for line in f:
-
-            if line[0] == '#':
-                continue
-
             line = line.strip()
-            if not line:
+            if not line or line[0] == '#':
                 continue
 
             parse_line = line.split('=', 1)
