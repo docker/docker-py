@@ -283,6 +283,36 @@ class ContainerCollectionTest(unittest.TestCase):
             }
         )
 
+    def test_run_remove_when_start_fails(self):
+        start_error = docker.errors.APIError('exec: "foo": not found')
+
+        client = make_fake_client({'start.side_effect': start_error})
+        with pytest.raises(docker.errors.APIError) as excinfo:
+            client.containers.run("alpine", "foo", remove=True)
+        assert excinfo.value is start_error
+        client.api.remove_container.assert_called_once_with(FAKE_CONTAINER_ID)
+
+        # A failed removal doesn't hide why the container didn't start
+        client = make_fake_client({
+            'start.side_effect': start_error,
+            'remove_container.side_effect': docker.errors.APIError('conflict'),
+        })
+        with pytest.raises(docker.errors.APIError) as excinfo:
+            client.containers.run("alpine", "foo", remove=True)
+        assert excinfo.value is start_error
+
+        client = make_fake_client({'start.side_effect': start_error})
+        with pytest.raises(docker.errors.APIError):
+            client.containers.run("alpine", "foo")
+        client.api.remove_container.assert_not_called()
+
+        # The daemon removes the container, because of AutoRemove
+        client = make_fake_client({'start.side_effect': start_error})
+        client.api._version = '1.25'
+        with pytest.raises(docker.errors.APIError):
+            client.containers.run("alpine", "foo", detach=True, remove=True)
+        client.api.remove_container.assert_not_called()
+
     def test_run_remove(self):
         client = make_fake_client()
         client.containers.run("alpine")

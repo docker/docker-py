@@ -5,6 +5,7 @@ from collections import namedtuple
 from ..api import APIClient
 from ..constants import DEFAULT_DATA_CHUNK_SIZE
 from ..errors import (
+    APIError,
     ContainerError,
     DockerException,
     ImageNotFound,
@@ -739,8 +740,8 @@ class ContainerCollection(Collection):
             publish_all_ports (bool): Publish all ports to the host.
             read_only (bool): Mount the container's root filesystem as read
                 only.
-            remove (bool): Remove the container when it has finished running.
-                Default: ``False``.
+            remove (bool): Remove the container when it has finished running,
+                or if it fails to start. Default: ``False``.
             restart_policy (dict): Restart the container when it exits.
                 Configured as a dictionary with keys:
 
@@ -881,7 +882,17 @@ class ContainerCollection(Collection):
             container = self.create(image=image, command=command,
                                     detach=detach, **kwargs)
 
-        container.start()
+        try:
+            container.start()
+        except APIError:
+            # If detached, the daemon removes the container (auto_remove).
+            if remove and not detach:
+                try:
+                    container.remove()
+                except APIError:
+                    # Raise the error from start(), which is the root cause.
+                    pass
+            raise
 
         if detach:
             return container
