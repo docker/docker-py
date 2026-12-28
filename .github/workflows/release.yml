@@ -50,7 +50,7 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
       -
         name: Create GitHub release
-        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         if: '! inputs.dry-run'
         with:
           files: dist/*
