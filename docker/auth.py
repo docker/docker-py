@@ -116,7 +116,7 @@ class AuthConfig(dict):
                 }
                 continue  # Other values are irrelevant if we have a token
 
-            if 'auth' not in entry:
+            if not entry.get('auth'):
                 # Starting with engine v1.11 (API 1.23), an empty dictionary is
                 # a valid value in the auths config.
                 # https://github.com/docker/compose/issues/3265
