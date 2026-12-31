@@ -1,4 +1,22 @@
+from .. import errors
 from .base import DictType
+
+
+def _validate_test(test):
+    if isinstance(test, str):
+        return ["CMD-SHELL", test]
+    if test is None:
+        return None
+    if not isinstance(test, (list, tuple)):
+        raise errors.InvalidArgument(
+            "healthcheck test must be a string or a list"
+        )
+    if test and test[0] not in ("NONE", "CMD", "CMD-SHELL"):
+        raise errors.InvalidArgument(
+            f"Invalid healthcheck test {test!r}: first element must be "
+            "'NONE', 'CMD' or 'CMD-SHELL'"
+        )
+    return test
 
 
 class Healthcheck(DictType):
@@ -28,9 +46,7 @@ class Healthcheck(DictType):
                 nanoseconds. It should be 0 or at least 1000000 (1 ms).
     """
     def __init__(self, **kwargs):
-        test = kwargs.get('test', kwargs.get('Test'))
-        if isinstance(test, str):
-            test = ["CMD-SHELL", test]
+        test = _validate_test(kwargs.get('test', kwargs.get('Test')))
 
         interval = kwargs.get('interval', kwargs.get('Interval'))
         timeout = kwargs.get('timeout', kwargs.get('Timeout'))
@@ -51,9 +67,7 @@ class Healthcheck(DictType):
 
     @test.setter
     def test(self, value):
-        if isinstance(value, str):
-            value = ["CMD-SHELL", value]
-        self['Test'] = value
+        self['Test'] = _validate_test(value)
 
     @property
     def interval(self):
