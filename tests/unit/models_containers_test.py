@@ -6,7 +6,7 @@ import docker
 from docker.constants import DEFAULT_DATA_CHUNK_SIZE, DEFAULT_DOCKER_API_VERSION
 from docker.models.containers import Container, _create_container_args
 from docker.models.images import Image
-from docker.types import EndpointConfig
+from docker.types import EndpointConfig, Healthcheck
 
 from .fake_api import FAKE_CONTAINER_ID, FAKE_EXEC_ID, FAKE_IMAGE_ID
 from .fake_api_client import make_fake_client
@@ -822,3 +822,23 @@ class ContainerTest(unittest.TestCase):
         container = client.containers.get(FAKE_CONTAINER_ID)
         container.wait()
         client.api.wait.assert_called_with(FAKE_CONTAINER_ID)
+
+
+class HealthcheckTest(unittest.TestCase):
+    def test_valid_test_values(self):
+        assert Healthcheck(test="true").test == ["CMD-SHELL", "true"]
+        assert Healthcheck(test=[]).test == []
+        assert Healthcheck(test=["NONE"]).test == ["NONE"]
+        assert Healthcheck(test=["CMD", "true"]).test == ["CMD", "true"]
+        assert Healthcheck(test=["CMD-SHELL", "true"]).test == ["CMD-SHELL", "true"]
+
+    def test_invalid_test_values(self):
+        with pytest.raises(docker.errors.InvalidArgument, match="Invalid healthcheck test"):
+            Healthcheck(test=["true"])
+        with pytest.raises(docker.errors.InvalidArgument, match="must be a string or a list"):
+            Healthcheck(test=123)
+
+    def test_invalid_test_setter(self):
+        healthcheck = Healthcheck(test="true")
+        with pytest.raises(docker.errors.InvalidArgument, match="Invalid healthcheck test"):
+            healthcheck.test = ["true"]
