@@ -1,11 +1,15 @@
+import json
 import unittest
 
+import pytest
 import requests
 
 from docker.errors import (
     APIError,
     ContainerError,
     DockerException,
+    ImageNotFound,
+    NotFound,
     create_api_error_from_http_exception,
     create_unexpected_kwargs_error,
 )
@@ -117,6 +121,62 @@ class APIErrorTest(unittest.TestCase):
             except APIError as e:
                 err = e
         assert err.is_server_error() is True
+
+    def test_404_image_errors_raise_image_not_found(self):
+        messages = (
+            'No such image: realuser/fakerepo:latest',
+            (
+                'pull access denied for user/fakerepo, repository does not '
+                "exist or may require 'docker login': denied: requested "
+                'access to the resource is denied'
+            ),
+            (
+                'manifest for realuser/fakerepo:latest not found: '
+                'manifest unknown: manifest unknown'
+            ),
+            'manifest for realuser/fakerepo:v1 not found',
+            (
+                'repository realuser/fakerepo not found: '
+                'name unknown: repository name not known to registry'
+            ),
+            'repository realuser/fakerepo not found',
+            (
+                'no matching manifest for linux/arm64 in the manifest list '
+                'entries: no match for platform in manifest'
+            ),
+            (
+                'failed to resolve reference '
+                '"docker.io/library/missing:latest": not found'
+            ),
+        )
+        for message in messages:
+            with self.subTest(message=message):
+                resp = requests.Response()
+                resp.status_code = 404
+                resp._content = json.dumps({'message': message}).encode('utf-8')
+                try:
+                    resp.raise_for_status()
+                except requests.exceptions.HTTPError as exc:
+                    with pytest.raises(ImageNotFound):
+                        create_api_error_from_http_exception(exc)
+
+    def test_404_non_image_errors_raise_not_found_only(self):
+        messages = (
+            'No such container: abcdef',
+            'network mynet not found',
+            'no such volume: myvol',
+        )
+        for message in messages:
+            with self.subTest(message=message):
+                resp = requests.Response()
+                resp.status_code = 404
+                resp._content = json.dumps({'message': message}).encode('utf-8')
+                try:
+                    resp.raise_for_status()
+                except requests.exceptions.HTTPError as exc:
+                    with pytest.raises(NotFound) as raised:
+                        create_api_error_from_http_exception(exc)
+                    assert not isinstance(raised.value, ImageNotFound)
 
 
 class ContainerErrorTest(unittest.TestCase):

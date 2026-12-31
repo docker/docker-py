@@ -1,3 +1,5 @@
+import re
+
 import requests
 
 _image_not_found_explanation_fragments = frozenset(
@@ -7,7 +9,17 @@ _image_not_found_explanation_fragments = frozenset(
         'repository does not exist',
         'was found but does not match the specified platform',
         'failed to resolve reference',
+        'manifest unknown',
+        'repository name not known',
+        'no matching manifest for',
     ]
+)
+
+_image_not_found_explanation_patterns = tuple(
+    re.compile(pattern) for pattern in (
+        r'\bmanifest for .+ not found\b',
+        r'\brepository .+ not found\b',
+    )
 )
 
 
@@ -32,8 +44,12 @@ def create_api_error_from_http_exception(e):
     cls = APIError
     if response.status_code == 404:
         explanation_msg = (explanation or '').lower()
-        if any(fragment in explanation_msg
-               for fragment in _image_not_found_explanation_fragments):
+        if (
+            any(fragment in explanation_msg
+                for fragment in _image_not_found_explanation_fragments)
+            or any(pattern.search(explanation_msg)
+                   for pattern in _image_not_found_explanation_patterns)
+        ):
             cls = ImageNotFound
         else:
             cls = NotFound

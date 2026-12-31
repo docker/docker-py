@@ -365,6 +365,37 @@ class ContainerCollectionTest(unittest.TestCase):
             host_config={'NetworkMode': 'default'},
         )
 
+    def test_run_missing_repo_raises_image_not_found(self):
+        import json
+
+        import requests
+
+        from docker.errors import create_api_error_from_http_exception
+
+        client = make_fake_client()
+        client.api.create_container.side_effect = docker.errors.ImageNotFound(
+            'No such image: realuser/fakerepo:latest'
+        )
+
+        resp = requests.Response()
+        resp.status_code = 404
+        resp._content = json.dumps({
+            'message': (
+                'repository realuser/fakerepo not found: '
+                'name unknown: repository name not known to registry'
+            )
+        }).encode('utf-8')
+        try:
+            resp.raise_for_status()
+        except requests.exceptions.HTTPError as exc:
+            try:
+                create_api_error_from_http_exception(exc)
+            except docker.errors.APIError as pull_err:
+                client.api.pull.side_effect = pull_err
+
+        with pytest.raises(docker.errors.ImageNotFound):
+            client.containers.run('realuser/fakerepo')
+
     def test_run_networking_config_without_network(self):
         client = make_fake_client()
 
