@@ -8,9 +8,12 @@ from ..constants import IS_WINDOWS_PLATFORM
 from .fnmatch import fnmatch
 
 _SEP = re.compile('/|\\\\') if IS_WINDOWS_PLATFORM else re.compile('/')
+_REGISTRY = r"[a-zA-Z0-9]+(?:(?:\.|-+)[a-zA-Z0-9]+)*(?::[0-9]+)?"
+_PATH_COMPONENT = r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*"
 _TAG = re.compile(
-    r"^[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*"
-    r"(?::[0-9]+)?(/[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*)*"
+    # Only a registry followed by a slash can contain uppercase letters here.
+    rf"^(?:{_REGISTRY}(?=/)|{_PATH_COMPONENT}(?::[0-9]+)?)"
+    rf"(?:/{_PATH_COMPONENT})*"
     r"(:[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127})?$"
 )
 
