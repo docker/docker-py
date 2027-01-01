@@ -206,6 +206,20 @@ class HostConfigTest(unittest.TestCase):
 
 
 class ContainerSpecTest(unittest.TestCase):
+    def test_ulimits(self):
+        spec = ContainerSpec('alpine', ulimits=[
+            Ulimit(name='nofile', soft=1024, hard=2048),
+            {'name': 'nproc', 'soft': 128, 'hard': 256},
+        ])
+        assert spec['Ulimits'] == [
+            {'Name': 'nofile', 'Soft': 1024, 'Hard': 2048},
+            {'Name': 'nproc', 'Soft': 128, 'Hard': 256},
+        ]
+
+    def test_ulimits_must_be_a_list(self):
+        with pytest.raises(TypeError, match='ulimits must be a list'):
+            ContainerSpec('alpine', ulimits={'name': 'nofile'})
+
     def test_parse_mounts(self):
         spec = ContainerSpec(
             image='scratch', mounts=[

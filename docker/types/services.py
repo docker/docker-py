@@ -8,6 +8,7 @@ from ..utils import (
     parse_bytes,
     split_command,
 )
+from .containers import Ulimit
 
 
 class TaskTemplate(dict):
@@ -121,6 +122,9 @@ class ContainerSpec(dict):
             the default set for the container.
         sysctls (:py:class:`dict`): A dict of sysctl values to add to
             the container
+        ulimits (list): Resource limits for each container, as a list of
+            :py:class:`~docker.types.Ulimit` instances or dictionaries.
+            Requires API version 1.41 or higher.
     """
 
     def __init__(self, image, command=None, args=None, hostname=None, env=None,
@@ -129,7 +133,7 @@ class ContainerSpec(dict):
                  open_stdin=None, read_only=None, stop_signal=None,
                  healthcheck=None, hosts=None, dns_config=None, configs=None,
                  privileges=None, isolation=None, init=None, cap_add=None,
-                 cap_drop=None, sysctls=None):
+                 cap_drop=None, sysctls=None, ulimits=None):
         self['Image'] = image
 
         if isinstance(command, str):
@@ -216,6 +220,15 @@ class ContainerSpec(dict):
                 raise TypeError('sysctls must be a dict')
 
             self['Sysctls'] = sysctls
+
+        if ulimits is not None:
+            if not isinstance(ulimits, list):
+                raise TypeError('ulimits must be a list')
+
+            self['Ulimits'] = [
+                limit if isinstance(limit, Ulimit) else Ulimit(**limit)
+                for limit in ulimits
+            ]
 
 
 class Mount(dict):

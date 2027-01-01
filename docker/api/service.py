@@ -90,6 +90,10 @@ def _check_api_features(version, task_template, update_config, endpoint_spec,
                 if container_spec.get('Init') is not None:
                     raise_version_error('ContainerSpec.init', '1.38')
 
+            if utils.version_lt(version, '1.41'):
+                if container_spec.get('Ulimits') is not None:
+                    raise_version_error('ContainerSpec.ulimits', '1.41')
+
         if task_template.get('Resources'):
             if utils.version_lt(version, '1.32'):
                 if task_template['Resources'].get('GenericResources'):
