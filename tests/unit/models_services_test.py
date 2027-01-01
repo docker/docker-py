@@ -1,9 +1,30 @@
 import unittest
 
+from docker import APIClient
+from docker.errors import InvalidVersion
 from docker.models.services import _get_create_service_kwargs
+from docker.types import Ulimit
 
 
 class CreateServiceKwargsTest(unittest.TestCase):
+    def test_create_with_ulimits(self):
+        limits = [Ulimit(name='nofile', soft=1024, hard=2048)]
+        kwargs = _get_create_service_kwargs('create', {
+            'image': 'alpine', 'ulimits': limits,
+        })
+        spec = kwargs['task_template']['ContainerSpec']
+        assert spec['Ulimits'] == limits
+
+        with APIClient(version='1.40') as client:
+            with self.assertRaisesRegex(InvalidVersion, 'ulimits.*1.41'):
+                client.create_service(**kwargs)
+
+    def test_update_can_clear_ulimits(self):
+        kwargs = _get_create_service_kwargs('update', {
+            'image': 'alpine', 'ulimits': [],
+        })
+        assert kwargs['task_template']['ContainerSpec']['Ulimits'] == []
+
     def test_get_create_service_kwargs(self):
         kwargs = _get_create_service_kwargs('test', {
             'image': 'foo',

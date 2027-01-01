@@ -221,6 +221,9 @@ class ServiceCollection(Collection):
                 from the default set for the container.
             sysctls (:py:class:`dict`): A dict of sysctl values to add to the
                 container
+            ulimits (list): Resource limits for each container, as a list of
+                :py:class:`~docker.types.Ulimit` instances or dictionaries.
+                Requires API version 1.41 or higher.
 
         Returns:
             :py:class:`Service`: The created service.
@@ -309,6 +312,7 @@ CONTAINER_SPEC_KWARGS = [
     'stop_grace_period',
     'stop_signal',
     'tty',
+    'ulimits',
     'user',
     'workdir',
     'sysctls',
