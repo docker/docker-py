@@ -218,13 +218,6 @@ class SSHHTTPAdapter(BaseHTTPAdapter):
             self.ssh_client.connect(**self.ssh_params)
 
     def get_connection(self, url, proxies=None):
-        if not self.ssh_client:
-            return SSHConnectionPool(
-                ssh_client=self.ssh_client,
-                timeout=self.timeout,
-                maxsize=self.max_pool_size,
-                host=self.ssh_host
-            )
         with self.pools.lock:
             pool = self.pools.get(url)
             if pool:

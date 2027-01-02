@@ -38,3 +38,14 @@ class SSHAdapterTest(unittest.TestCase):
         assert c.host == "hostname"
         assert c.port == "22"
         assert c.user is None
+
+    @staticmethod
+    def test_ssh_shell_out_reuses_connection_pool():
+        adapter = docker.transport.SSHHTTPAdapter(
+            base_url="ssh://user@hostname:1234", shell_out=True
+        )
+        url = "http+docker://ssh/v1.43/containers/json"
+        pool1 = adapter.get_connection(url)
+        pool2 = adapter.get_connection(url)
+        assert pool1 is pool2
+        assert adapter.pools.get(url) is pool1
