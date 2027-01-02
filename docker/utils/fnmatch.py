@@ -10,17 +10,20 @@ The function translate(PATTERN) returns a regular expression
 corresponding to PATTERN.  (It does not compile it.)
 """
 
+import functools
 import re
 
 __all__ = ["fnmatch", "fnmatchcase", "translate"]
 
-_cache = {}
-_MAXCACHE = 100
-
 
 def _purge():
     """Clear the pattern cache"""
-    _cache.clear()
+    _compile_pattern.cache_clear()
+
+
+@functools.lru_cache(maxsize=256)
+def _compile_pattern(pat):
+    return re.compile(translate(pat))
 
 
 def fnmatch(name, pat):
@@ -50,14 +53,7 @@ def fnmatchcase(name, pat):
     its arguments.
     """
 
-    try:
-        re_pat = _cache[pat]
-    except KeyError:
-        res = translate(pat)
-        if len(_cache) >= _MAXCACHE:
-            _cache.clear()
-        _cache[pat] = re_pat = re.compile(res)
-    return re_pat.match(name) is not None
+    return _compile_pattern(pat).match(name) is not None
 
 
 def translate(pat):

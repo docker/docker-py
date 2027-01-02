@@ -5,7 +5,7 @@ import tarfile
 import tempfile
 
 from ..constants import IS_WINDOWS_PLATFORM
-from .fnmatch import fnmatch
+from .fnmatch import translate
 
 _SEP = re.compile('/|\\\\') if IS_WINDOWS_PLATFORM else re.compile('/')
 _TAG = re.compile(
@@ -167,15 +167,20 @@ class PatternMatcher:
         matched = False
         parent_path = os.path.dirname(filepath)
         parent_path_dirs = split_path(parent_path)
+        normalized_filepath = normalize_slashes(filepath).lower()
+        normalized_parent_prefixes = {}
 
         for pattern in self.patterns:
             negative = pattern.exclusion
-            match = pattern.match(filepath)
+            match = pattern._re.match(normalized_filepath) is not None
             if not match and parent_path != '':
-                if len(pattern.dirs) <= len(parent_path_dirs):
-                    match = pattern.match(
-                        os.path.sep.join(parent_path_dirs[:len(pattern.dirs)])
-                    )
+                n = len(pattern.dirs)
+                if n <= len(parent_path_dirs):
+                    prefix = normalized_parent_prefixes.get(n)
+                    if prefix is None:
+                        prefix = '/'.join(parent_path_dirs[:n]).lower()
+                        normalized_parent_prefixes[n] = prefix
+                    match = pattern._re.match(prefix) is not None
 
             if match:
                 matched = not negative
@@ -228,6 +233,7 @@ class Pattern:
 
         self.dirs = self.normalize(pattern_str)
         self.cleaned_pattern = '/'.join(self.dirs)
+        self._re = re.compile(translate(self.cleaned_pattern.lower()))
 
     @classmethod
     def normalize(cls, p):
@@ -257,4 +263,4 @@ class Pattern:
         return split
 
     def match(self, filepath):
-        return fnmatch(normalize_slashes(filepath), self.cleaned_pattern)
+        return self._re.match(normalize_slashes(filepath).lower()) is not None
