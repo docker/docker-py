@@ -339,6 +339,12 @@ class ExcludePathsTest(unittest.TestCase):
             ['../a.py', '/../b.py']
         ) == {'c.py'}
 
+    def test_many_patterns_exceeding_cache(self):
+        patterns = [f'*.unused{i}' for i in range(300)] + ['*.py', '!b.py']
+        assert self.exclude(patterns) == convert_paths(
+            self.all_paths - {'a.py', 'cde.py'}
+        )
+
 
 class TarTest(unittest.TestCase):
     def test_tar_with_excludes(self):
