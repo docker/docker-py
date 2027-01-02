@@ -4,7 +4,11 @@ import os
 
 from docker import utils
 from docker.constants import DEFAULT_UNIX_SOCKET, IS_WINDOWS_PLATFORM
-from docker.utils.config import find_config_file
+from docker.utils.config import (
+    DOCKER_CONFIG_FILENAME,
+    find_config_file,
+    home_dir,
+)
 
 METAFILE = "meta.json"
 
@@ -51,7 +55,12 @@ def get_context_id(name):
 
 
 def get_context_dir():
-    return os.path.join(os.path.dirname(find_config_file() or ""), "contexts")
+    config_dir = os.environ.get("DOCKER_CONFIG")
+    if not config_dir:
+        config_dir = os.path.dirname(
+            os.path.join(home_dir(), DOCKER_CONFIG_FILENAME)
+        )
+    return os.path.join(config_dir, "contexts")
 
 
 def get_meta_dir(name=None):
