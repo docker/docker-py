@@ -183,40 +183,39 @@ class PatternMatcher:
         return matched
 
     def walk(self, root):
-        def rec_walk(current_dir):
-            for f in os.listdir(current_dir):
-                fpath = os.path.join(
-                    os.path.relpath(current_dir, root), f
-                )
-                if fpath.startswith(f".{os.path.sep}"):
-                    fpath = fpath[2:]
-                match = self.matches(fpath)
-                if not match:
-                    yield fpath
+        def rec_walk(current_dir, rel_dir):
+            with os.scandir(current_dir) as entries:
+                for entry in entries:
+                    fpath = (
+                        os.path.join(rel_dir, entry.name)
+                        if rel_dir else entry.name
+                    )
+                    match = self.matches(fpath)
+                    if not match:
+                        yield fpath
 
-                cur = os.path.join(root, fpath)
-                if not os.path.isdir(cur) or os.path.islink(cur):
-                    continue
-
-                if match:
-                    # If we want to skip this file and it's a directory
-                    # then we should first check to see if there's an
-                    # excludes pattern (e.g. !dir/file) that starts with this
-                    # dir. If so then we can't skip this dir.
-                    skip = True
-
-                    for pat in self.patterns:
-                        if not pat.exclusion:
-                            continue
-                        if pat.cleaned_pattern.startswith(
-                                normalize_slashes(fpath)):
-                            skip = False
-                            break
-                    if skip:
+                    if not entry.is_dir(follow_symlinks=False):
                         continue
-                yield from rec_walk(cur)
 
-        return rec_walk(root)
+                    if match:
+                        # If we want to skip this file and it's a directory
+                        # then we should first check to see if there's an
+                        # excludes pattern (e.g. !dir/file) that starts with this
+                        # dir. If so then we can't skip this dir.
+                        skip = True
+                        normalized = normalize_slashes(fpath)
+
+                        for pat in self.patterns:
+                            if not pat.exclusion:
+                                continue
+                            if pat.cleaned_pattern.startswith(normalized):
+                                skip = False
+                                break
+                        if skip:
+                            continue
+                    yield from rec_walk(entry.path, fpath)
+
+        return rec_walk(root, '')
 
 
 class Pattern:
